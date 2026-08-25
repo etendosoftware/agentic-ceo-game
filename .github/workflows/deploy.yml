@@ -48,6 +48,9 @@ jobs:
           cp -r docs            site/docs
           touch site/.nojekyll
 
+      - name: Armar el índice de docs
+        run: node tools/build-docs-index.mjs site/docs
+
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site
