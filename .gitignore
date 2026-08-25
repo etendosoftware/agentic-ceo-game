@@ -1,0 +1,16 @@
+# Salida de build: se regenera con `node build.mjs` y la publica GitHub Actions.
+dist/
+
+# Herramental local de agentes, no forma parte del juego.
+.claude/
+.fyso/
+
+# Scratch
+conteo.txt
+
+# Sistema operativo / editores
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/

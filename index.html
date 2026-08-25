@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AGENTIC CEO — simulador de empresa con equipos híbridos y ERP agéntico</title>
+<meta name="description" content="Juego de simulación: llevá tu empresa de sobrevivir a liderar combinando equipos humanos, agentes de IA y el ERP agéntico Etendo. Moneda: GOes.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+
+<div id="app">
+
+  <!-- pantalla de inicio -->
+  <div id="title"></div>
+
+  <!-- juego -->
+  <div id="game" class="hidden col">
+
+    <div id="topbar"></div>
+    <div id="kpis"></div>
+    <div id="clockbar"></div>
+
+    <div id="stage">
+      <canvas id="office" width="384" height="216"></canvas>
+      <div id="warroom"></div>
+      <div id="viewTabs"></div>
+      <div id="tooltip"></div>
+    </div>
+
+    <div id="tabs"></div>
+
+    <div class="panel">
+      <div id="panelBody"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel__title"><span>Bitácora</span><span class="slate">lo que pasó en la empresa</span></div>
+      <div id="ticker"></div>
+    </div>
+
+    <div id="footer" class="row panel"></div>
+
+  </div>
+
+  <div id="overlays"></div>
+</div>
+
+<!-- Puente con Etendo Go.
+     Sin backend configurado el juego corre en modo "demo": los hitos
+     reales se declaran a mano, suman ventajas de arranque y se
+     muestran como no verificados.
+     Con `bridgeUrl` los hitos los confirma el servidor (webhooks del
+     ERP). Con `bridgeUrl` + `clientId` se habilita además el login
+     SSO / OAuth2 contra go.staging.etendo.cloud/authorize.
+     Ver docs/ETENDO-BRIDGE.md. -->
+<script>
+window.GOES_ETENDO_CONFIG = {
+  appUrl: 'https://go.staging.etendo.cloud/',
+  bridgeUrl: null,   /* p.ej. 'https://juego.etendo.cloud/api' */
+  clientId: null,    /* client_id registrado en Etendo Go › OAuth2 Clients */
+  redirectUri: null  /* por defecto, esta misma página */
+};
+</script>
+
+<script src="src/core/rng.js"></script>
+<script src="src/core/util.js"></script>
+<script src="src/data/const.js"></script>
+<script src="src/data/sectors.js"></script>
+<script src="src/data/roles.js"></script>
+<script src="src/data/agents.js"></script>
+<script src="src/data/etendo.js"></script>
+<script src="src/data/missions.js"></script>
+<script src="src/data/policies.js"></script>
+<script src="src/data/market.js"></script>
+<script src="src/data/events.js"></script>
+<script src="src/engine/clock.js"></script>
+<script src="src/engine/state.js"></script>
+<script src="src/engine/capacity.js"></script>
+<script src="src/engine/effects.js"></script>
+<script src="src/engine/score.js"></script>
+<script src="src/engine/sim.js"></script>
+<script src="src/engine/actions.js"></script>
+<script src="src/etendo/rewards.js"></script>
+<script src="src/etendo/link.js"></script>
+<script src="src/render/palette.js"></script>
+<script src="src/render/font.js"></script>
+<script src="src/render/office.js"></script>
+<script src="src/multiplayer.js"></script>
+<script src="src/ranking.js"></script>
+<script src="src/ui/dom.js"></script>
+<script src="src/ui/hud.js"></script>
+<script src="src/ui/warroom.js"></script>
+<script src="src/ui/panels.js"></script>
+<script src="src/ui/modals.js"></script>
+<script src="src/ui/promo.js"></script>
+<script src="src/ui/screens.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>

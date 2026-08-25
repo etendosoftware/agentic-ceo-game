@@ -1,0 +1,64 @@
+# Publica AGENTIC CEO en GitHub Pages en cada commit a main.
+#
+# El juego no tiene dependencias: `node build.mjs` concatena src/*.js y
+# src/style.css en un único HTML autocontenido. Antes de publicar se corre
+# tools/verify-replay.mjs, que re-simula una partida desde su replay y falla
+# con exit 1 si el puntaje no coincide: si el motor perdió el determinismo,
+# no se publica.
+name: Publicar el juego
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Una publicación a la vez; si entran dos commits seguidos gana el último.
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Compilar y verificar
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Verificar el determinismo del motor
+        run: node tools/verify-replay.mjs
+
+      - name: Compilar dist/
+        run: node build.mjs
+
+      - name: Armar el sitio
+        run: |
+          mkdir -p site
+          cp dist/index.html   site/index.html
+          cp dist/artifact.html site/artifact.html
+          cp README.md          site/README.md
+          cp -r docs            site/docs
+          touch site/.nojekyll
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    name: Publicar en Pages
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
