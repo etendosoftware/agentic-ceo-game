@@ -14,3 +14,7 @@ Thumbs.db
 *.swp
 .idea/
 .vscode/
+
+# Estado del bridge y sus reglas de sondeo: son de cada despliegue.
+bridge/data/
+bridge/probes.json

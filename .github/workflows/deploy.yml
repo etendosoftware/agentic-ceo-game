@@ -36,6 +36,12 @@ jobs:
       - name: Verificar el determinismo del motor
         run: node tools/verify-replay.mjs
 
+      # El bridge no se publica en Pages, pero comparte la lista de misiones
+      # con el juego: si alguien toca src/data/missions.js y rompe el
+      # contrato, esto falla acá y no en producción.
+      - name: Verificar el bridge
+        run: node bridge/test.mjs
+
       - name: Compilar dist/
         run: node build.mjs
 
