@@ -197,7 +197,7 @@ dist/index.html       generado: juego autocontenido, listo para abrir o publicar
 dist/artifact.html    generado: misma cosa sin <html>/<head>/<body>, para publicar como Artifact
 
 .github/workflows/
-  deploy.yml          verifica el motor, compila y publica en Pages en cada push a main
+  deploy.yml          verifica motor y bridge en cada PR; compila y publica en Pages en main
 
 src/
   core/     rng determinista (mulberry32) y utilidades puras
@@ -255,22 +255,32 @@ Referencia actual (40 seeds por estrategia, rubro marketing):
 | IA sin gobierno | ~65 (D) | 0% |
 | solo IA | ~63 (D) | 0% |
 
-## Publicación automática
+## Verificación y publicación automática
 
-Cada push a `main` dispara [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml),
-que hace tres cosas en ese orden:
+[`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) corre en cada PR y en cada
+push a `main`. La diferencia es que **un PR se verifica, no se despliega**.
 
-1. **Verifica el motor.** Corre `node tools/verify-replay.mjs`: juega una partida, exporta
-   el replay y lo re-simula. Si el puntaje recalculado no coincide con el original, el
-   motor perdió el determinismo, el paso sale con exit 1 y **no se publica nada**.
-2. **Compila.** `node build.mjs` genera `dist/index.html` y `dist/artifact.html`.
-3. **Publica en GitHub Pages** el sitio con el juego en la raíz, más `artifact.html`,
-   el README y `docs/`.
+Verificación (job `verify`, en los dos casos):
 
-No hay secretos ni tokens que configurar: usa el `GITHUB_TOKEN` del run con los permisos
-`pages: write` e `id-token: write` declarados en el propio workflow. Si entran dos commits
-seguidos, `concurrency` cancela la publicación en vuelo y gana el último. También se puede
-disparar a mano desde la pestaña Actions (`workflow_dispatch`).
+1. **El determinismo del motor.** `node tools/verify-replay.mjs` juega una partida, exporta
+   el replay y lo re-simula. Si el puntaje recalculado no coincide con el original, el motor
+   perdió el determinismo y el ranking online deja de poder validarse: exit 1.
+2. **El bridge.** `node bridge/test.mjs` levanta el servidor y corre las verificaciones de
+   punta a punta. El bridge lee las misiones de `src/data/missions.js`, así que un cambio en
+   esa lista que rompa el contrato falla acá y no en producción.
+3. **La compilación.** `node build.mjs` es en sí una verificación: falla si `index.html`
+   quedó sin scripts o sin cuerpo.
+
+Publicación (jobs `build` y `deploy`, solo fuera de los PRs): arma el sitio con el juego en
+la raíz, más `artifact.html`, el README y `docs/`, y lo publica en GitHub Pages. `build`
+lleva un `if: github.event_name != 'pull_request'`, y como `deploy` depende de él, en un PR
+los dos quedan salteados.
+
+No hay secretos ni tokens que configurar: usa el `GITHUB_TOKEN` del run. Los permisos van
+por job —`verify` solo lee; `pages: write` e `id-token: write` los piden únicamente los que
+publican—. Si entran dos commits seguidos, `concurrency` cancela la corrida en vuelo de esa
+misma rama y gana el último. También se puede disparar a mano desde la pestaña Actions
+(`workflow_dispatch`).
 
 Requisito de configuración, una sola vez: en **Settings › Pages**, *Source* tiene que estar
 en **GitHub Actions**.

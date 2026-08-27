@@ -1,30 +1,44 @@
-# Publica AGENTIC CEO en GitHub Pages en cada commit a main.
+# Verifica AGENTIC CEO en cada PR y lo publica en GitHub Pages en cada
+# commit a main.
 #
 # El juego no tiene dependencias: `node build.mjs` concatena src/*.js y
-# src/style.css en un único HTML autocontenido. Antes de publicar se corre
-# tools/verify-replay.mjs, que re-simula una partida desde su replay y falla
-# con exit 1 si el puntaje no coincide: si el motor perdió el determinismo,
-# no se publica.
-name: Publicar el juego
+# src/style.css en un único HTML autocontenido.
+#
+# Las verificaciones viven en un job aparte porque corren en los dos casos —PR
+# y push a main— mientras que publicar solo pasa en main. Un PR se verifica,
+# no se despliega.
+#
+#   tools/verify-replay.mjs  re-simula una partida desde su replay y falla si
+#                            el puntaje no coincide. Si el motor perdió el
+#                            determinismo, el ranking online deja de poder
+#                            validarse.
+#   bridge/test.mjs          el bridge comparte la lista de misiones con el
+#                            juego (lee src/data/missions.js), así que romper
+#                            ese contrato falla acá y no en producción.
+#   build.mjs                compilar es en sí una verificación: falla si
+#                            index.html quedó sin scripts o sin cuerpo.
+name: Verificar y publicar
 
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
+# Permisos mínimos por defecto: solo los jobs que publican piden más.
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
-# Una publicación a la vez; si entran dos commits seguidos gana el último.
+# Una corrida por rama; si entran dos commits seguidos gana el último. La
+# clave incluye la ref para que la verificación de un PR no haga cola detrás
+# de una publicación de main.
 concurrency:
-  group: pages
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  build:
-    name: Compilar y verificar
+  verify:
+    name: Verificar
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -36,11 +50,27 @@ jobs:
       - name: Verificar el determinismo del motor
         run: node tools/verify-replay.mjs
 
-      # El bridge no se publica en Pages, pero comparte la lista de misiones
-      # con el juego: si alguien toca src/data/missions.js y rompe el
-      # contrato, esto falla acá y no en producción.
       - name: Verificar el bridge
         run: node bridge/test.mjs
+
+      - name: Compilar dist/
+        run: node build.mjs
+
+  build:
+    name: Armar el sitio
+    needs: verify
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
 
       - name: Compilar dist/
         run: node build.mjs
@@ -65,6 +95,10 @@ jobs:
     name: Publicar en Pages
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
