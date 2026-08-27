@@ -1,0 +1,63 @@
+{
+  "_comentario": [
+    "Sondeo activo: el plan B de los webhooks.",
+    "",
+    "Con estas reglas el bridge consulta la API de Etendo Go usando el",
+    "access token del propio jugador (el que salió del login SSO) y otorga",
+    "un hito cuando la respuesta trae algo. Sirve cuando el ERP todavía no",
+    "emite webhooks para un evento.",
+    "",
+    "Las rutas de abajo son PLANTILLAS: hay que confirmarlas contra la",
+    "instancia real antes de habilitar esto. Copiá el archivo a",
+    "bridge/probes.json, ajustá las rutas y arrancá con:",
+    "",
+    "  BRIDGE_PROBES=bridge/probes.json node bridge/server.mjs",
+    "",
+    "Campos por regla:",
+    "  mission  id de src/data/missions.js (los desconocidos se ignoran)",
+    "  path     ruta relativa a ETENDO_APP_URL, o URL absoluta",
+    "  when     nonEmpty | count | truthy   (por defecto nonEmpty)",
+    "  field    campo de la respuesta a mirar; si falta, la respuesta entera",
+    "  min      mínimo para 'count' y para arrays (por defecto 1)",
+    "",
+    "Un hito ya otorgado no se vuelve a consultar, así que la cantidad de",
+    "pedidos baja a medida que el jugador avanza."
+  ],
+  "probes": [
+    {
+      "mission": "org",
+      "path": "sws/com.etendoerp.etendorx.datasource/Organization?_startRow=0&_endRow=1",
+      "when": "count",
+      "field": "data",
+      "min": 1
+    },
+    {
+      "mission": "customer",
+      "path": "sws/com.etendoerp.etendorx.datasource/BusinessPartner?_where=customer%3D%27Y%27&_startRow=0&_endRow=1",
+      "when": "count",
+      "field": "data",
+      "min": 1
+    },
+    {
+      "mission": "invoice",
+      "path": "sws/com.etendoerp.etendorx.datasource/Invoice?_where=salesTransaction%3D%27Y%27&_startRow=0&_endRow=1",
+      "when": "count",
+      "field": "data",
+      "min": 1
+    },
+    {
+      "mission": "ledger",
+      "path": "sws/com.etendoerp.etendorx.datasource/GLJournal?_startRow=0&_endRow=1",
+      "when": "count",
+      "field": "data",
+      "min": 1
+    },
+    {
+      "mission": "invite",
+      "path": "sws/com.etendoerp.etendorx.datasource/User?_startRow=0&_endRow=2",
+      "when": "count",
+      "field": "data",
+      "min": 2
+    }
+  ]
+}

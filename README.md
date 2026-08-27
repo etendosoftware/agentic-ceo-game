@@ -90,10 +90,12 @@ Adentro del juego, `H` abre el tutorial completo en cualquier momento.
 ## El tiempo corre
 
 El mes no es un turno que cerrás cuando querés: son **30 días que avanzan solos**. A x1 —la
-velocidad de arranque— un mes dura unos 45 segundos: tiempo para mirar los KPIs, el equipo y el
-mercado antes de mover nada. Una partida completa ronda los 18 minutos si no acelerás ni pausás.
-Si querés estudiar el tablero con más calma está x½ (90 segundos por mes); si ya lo conocés,
-x2 y x4 lo despachan en la mitad o la cuarta parte.
+velocidad de arranque— un mes dura unos 90 segundos: hay muchas variables sobre el escritorio
+—KPIs, equipo, mercado, agentes, módulos— y el reloj está calibrado para que alcance a leerlas
+antes de mover nada. Una partida completa ronda los 36 minutos si no acelerás ni pausás.
+Si querés estudiar el tablero con más calma está x½ (3 minutos por mes); si ya lo conocés, x2
+y x4 lo despachan en la mitad o la cuarta parte. El ritmo de las decisiones no cambia con la
+velocidad: sigue habiendo una por mes, el día que fija la seed.
 
 - **Pausá cuando quieras** (`ESPACIO`). La pausa es libre y gratis: el juego es de decidir bien,
   no de hacer clic rápido. Con el reloj congelado la oficina también se congela.
@@ -146,8 +148,14 @@ window.GOES_ETENDO_CONFIG = {
 </script>
 ```
 
-El contrato completo del backend —cuatro endpoints, un webhook y el mapeo de
-eventos del ERP a hitos— está en [docs/ETENDO-BRIDGE.md](docs/ETENDO-BRIDGE.md).
+El backend que cierra el círculo está en [`bridge/`](bridge/): sin dependencias,
+`node bridge/server.mjs`. Recibe los webhooks del ERP, canjea el código de OAuth
+—el `client_secret` nunca toca el navegador— y firma el progreso que el juego
+consulta. `node bridge/test.mjs` lo verifica de punta a punta.
+
+El contrato —cuatro endpoints, un webhook y el mapeo de eventos del ERP a
+hitos— está en [docs/ETENDO-BRIDGE.md](docs/ETENDO-BRIDGE.md); cómo se corre y
+se despliega, en [bridge/README.md](bridge/README.md).
 
 ## La idea del juego en tres reglas
 
@@ -189,7 +197,7 @@ dist/index.html       generado: juego autocontenido, listo para abrir o publicar
 dist/artifact.html    generado: misma cosa sin <html>/<head>/<body>, para publicar como Artifact
 
 .github/workflows/
-  deploy.yml          verifica el motor, compila y publica en Pages en cada push a main
+  deploy.yml          verifica motor y bridge en cada PR; compila y publica en Pages en main
 
 src/
   core/     rng determinista (mulberry32) y utilidades puras
@@ -202,6 +210,15 @@ src/
             y el embudo hacia Etendo Go (promo.js)
   multiplayer.js  roles jugables, verificación de replays, instantánea para comercio
   ranking.js      ranking local con replay completo guardado
+
+bridge/               el backend que verifica la actividad real en Etendo Go (sin dependencias)
+  server.mjs          los cuatro endpoints del contrato + /admin para operarlo
+  store.mjs           estado en JSON: jugadores, hitos, cuarentena de referidos
+  missions.mjs        lee las misiones de src/data/missions.js y mapea eventos del ERP
+  etendo.mjs          canje OAuth2 (acá vive el client_secret) y sondeo de la API
+  ids.mjs             replica hashString del cliente + firma HMAC de los webhooks
+  config.mjs          toda la configuración por variables de entorno
+  test.mjs            prueba de punta a punta contra el servidor real
 
 tools/
   engine.mjs         carga el motor en Node (sin navegador)
@@ -238,22 +255,32 @@ Referencia actual (40 seeds por estrategia, rubro marketing):
 | IA sin gobierno | ~65 (D) | 0% |
 | solo IA | ~63 (D) | 0% |
 
-## Publicación automática
+## Verificación y publicación automática
 
-Cada push a `main` dispara [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml),
-que hace tres cosas en ese orden:
+[`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) corre en cada PR y en cada
+push a `main`. La diferencia es que **un PR se verifica, no se despliega**.
 
-1. **Verifica el motor.** Corre `node tools/verify-replay.mjs`: juega una partida, exporta
-   el replay y lo re-simula. Si el puntaje recalculado no coincide con el original, el
-   motor perdió el determinismo, el paso sale con exit 1 y **no se publica nada**.
-2. **Compila.** `node build.mjs` genera `dist/index.html` y `dist/artifact.html`.
-3. **Publica en GitHub Pages** el sitio con el juego en la raíz, más `artifact.html`,
-   el README y `docs/`.
+Verificación (job `verify`, en los dos casos):
 
-No hay secretos ni tokens que configurar: usa el `GITHUB_TOKEN` del run con los permisos
-`pages: write` e `id-token: write` declarados en el propio workflow. Si entran dos commits
-seguidos, `concurrency` cancela la publicación en vuelo y gana el último. También se puede
-disparar a mano desde la pestaña Actions (`workflow_dispatch`).
+1. **El determinismo del motor.** `node tools/verify-replay.mjs` juega una partida, exporta
+   el replay y lo re-simula. Si el puntaje recalculado no coincide con el original, el motor
+   perdió el determinismo y el ranking online deja de poder validarse: exit 1.
+2. **El bridge.** `node bridge/test.mjs` levanta el servidor y corre las verificaciones de
+   punta a punta. El bridge lee las misiones de `src/data/missions.js`, así que un cambio en
+   esa lista que rompa el contrato falla acá y no en producción.
+3. **La compilación.** `node build.mjs` es en sí una verificación: falla si `index.html`
+   quedó sin scripts o sin cuerpo.
+
+Publicación (jobs `build` y `deploy`, solo fuera de los PRs): arma el sitio con el juego en
+la raíz, más `artifact.html`, el README y `docs/`, y lo publica en GitHub Pages. `build`
+lleva un `if: github.event_name != 'pull_request'`, y como `deploy` depende de él, en un PR
+los dos quedan salteados.
+
+No hay secretos ni tokens que configurar: usa el `GITHUB_TOKEN` del run. Los permisos van
+por job —`verify` solo lee; `pages: write` e `id-token: write` los piden únicamente los que
+publican—. Si entran dos commits seguidos, `concurrency` cancela la corrida en vuelo de esa
+misma rama y gana el último. También se puede disparar a mano desde la pestaña Actions
+(`workflow_dispatch`).
 
 Requisito de configuración, una sola vez: en **Settings › Pages**, *Source* tiene que estar
 en **GitHub Actions**.
@@ -276,9 +303,10 @@ jugador) y `finalVerified` (solo lo que confirmó el bridge).
 
 ## Lo que viene
 
-- **El bridge con Etendo Go.** Todo el lado del cliente está hecho —vínculo, misiones, puntaje,
-  perks, SSO con PKCE—; falta el servicio que reciba los webhooks del ERP y firme el progreso.
-  Contrato en [docs/ETENDO-BRIDGE.md](docs/ETENDO-BRIDGE.md).
+- **Conectar el bridge a la instancia real.** El servicio está hecho ([`bridge/`](bridge/)) y
+  probado, pero dos cosas se confirman contra Etendo Go antes de producción: la ruta del
+  endpoint de token OAuth2 y los nombres exactos de los eventos que emite el ERP. Agregar un
+  alias de evento es una línea en `bridge/missions.mjs`.
 - **Ranking online.** El replay ya se exporta y se valida; falta el backend que lo reciba.
 - **Multijugador por roles.** Cada acción del juego ya declara su rol (CEO, COO, CTO, CFO, CHRO)
   y `G.Multiplayer.canPerform` es el único chequeo que hace falta agregar para que varios

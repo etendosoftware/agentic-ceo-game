@@ -1,13 +1,18 @@
 # El puente entre AGENTIC CEO y Etendo Go
 
 El juego no tiene backend: es un HTML autocontenido. Todo lo que necesita para
-convertir jugadores en cuentas reales de Etendo ya está del lado del cliente
+convertir jugadores en cuentas reales de Etendo está del lado del cliente
 (`src/etendo/link.js`, `src/etendo/rewards.js`, `src/data/missions.js`,
-`src/ui/promo.js`). Lo único que falta para que la actividad real quede
-**verificada** —y por lo tanto compita en el ranking— es este servicio.
+`src/ui/promo.js`). Para que la actividad real quede **verificada** —y por lo
+tanto compita en el ranking— hace falta un servicio.
 
 Este documento es su contrato. Es chico a propósito: cuatro endpoints y un
 webhook.
+
+> **La implementación de referencia está en [`bridge/`](../bridge/)**, sin
+> dependencias: `node bridge/server.mjs`. Cumple todo lo que sigue, más los
+> endpoints `/admin/*` para operarlo. Cómo se corre y se despliega:
+> [bridge/README.md](../bridge/README.md).
 
 ## Qué problema resuelve
 
@@ -77,6 +82,10 @@ segundos mientras la pestaña está visible.
   ]
 }
 ```
+
+La implementación de referencia agrega un campo `code` con el código del jugador
+(`GOE-XXXX-XXXX`): el cliente lo ignora, pero sirve para depurar la atribución
+por referido.
 
 - `missions[].id` tiene que ser uno de los ids de `src/data/missions.js`
   (`signup`, `org`, `ledger`, `customer`, `invoice`, `connect-ai`,
@@ -191,3 +200,15 @@ GOES.Link.reset();                      // volver a cero
 
 Y con un bridge de mentira, alcanza con un servidor que responda el JSON de
 `/progress`: el resto del circuito —polling, verificación, ranking— ya funciona.
+
+## Cómo probarlo con el bridge de verdad
+
+```bash
+node bridge/test.mjs                         # 39 verificaciones de punta a punta
+BRIDGE_TRUST_UNSIGNED=1 node bridge/server.mjs   # y apuntar bridgeUrl a localhost:8787
+```
+
+La única parte que no se puede probar sin la instancia es el canje OAuth2 contra
+Etendo Go, porque hace falta un `client_id` registrado. Todo lo demás —webhooks
+firmados, idempotencia, cuarentena de referidos, códigos de canje— corre en
+local. Detalle en [bridge/README.md](../bridge/README.md).
